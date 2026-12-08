@@ -1,0 +1,52 @@
+{
+  "language": "Python 3.11.2",
+  "platform": "Linux",
+  "project_shape": "library",
+  "source_extensions": [
+    ".py"
+  ],
+  "testing": "deferred",
+  "build_command": "python3 -m compileall -q policycounterweight examples",
+  "workflow_checks": [
+    {
+      "workflow_id": "ips",
+      "command": "python3 -B -m examples ips"
+    },
+    {
+      "workflow_id": "snips",
+      "command": "python3 -B -m examples snips"
+    },
+    {
+      "workflow_id": "dr",
+      "command": "python3 -B -m examples dr"
+    },
+    {
+      "workflow_id": "support",
+      "command": "python3 -B -m examples support"
+    },
+    {
+      "workflow_id": "overlap",
+      "command": "python3 -B -m examples overlap"
+    },
+    {
+      "workflow_id": "clipping",
+      "command": "python3 -B -m examples clipping"
+    },
+    {
+      "workflow_id": "slice",
+      "command": "python3 -B -m examples slice"
+    },
+    {
+      "workflow_id": "bootstrap",
+      "command": "python3 -B -m examples bootstrap"
+    },
+    {
+      "workflow_id": "paired",
+      "command": "python3 -B -m examples paired"
+    },
+    {
+      "workflow_id": "reward_fit",
+      "command": "python3 -B -m examples reward_fit"
+    }
+  ]
+}

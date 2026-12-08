@@ -1,0 +1,296 @@
+{
+  "name": "Policy Counterweight",
+  "project_shape": "library",
+  "modules": [
+    {
+      "id": "api",
+      "responsibility": "导出库的公共接口",
+      "paths": [
+        "policycounterweight/__init__.py"
+      ]
+    },
+    {
+      "id": "observations",
+      "responsibility": "验证一致动作空间、记录键与概率",
+      "paths": [
+        "policycounterweight/record.py",
+        "policycounterweight/keys.py",
+        "policycounterweight/logbook.py",
+        "policycounterweight/probability.py"
+      ]
+    },
+    {
+      "id": "target",
+      "responsibility": "装配目标策略和支持集证据",
+      "paths": [
+        "policycounterweight/policy.py",
+        "policycounterweight/support.py",
+        "policycounterweight/sample.py"
+      ]
+    },
+    {
+      "id": "risk",
+      "responsibility": "计算权重、有效样本量及裁剪诊断",
+      "paths": [
+        "policycounterweight/weights.py",
+        "policycounterweight/overlap.py",
+        "policycounterweight/risk.py",
+        "policycounterweight/diagnostics.py"
+      ]
+    },
+    {
+      "id": "predictor",
+      "responsibility": "用历史分组数据拟合平滑的奖励模型",
+      "paths": [
+        "policycounterweight/prior.py",
+        "policycounterweight/cells.py",
+        "policycounterweight/reward_model.py",
+        "policycounterweight/rewards.py"
+      ]
+    },
+    {
+      "id": "estimators",
+      "responsibility": "生成评估项并计算三个估计器",
+      "paths": [
+        "policycounterweight/terms.py",
+        "policycounterweight/ips.py",
+        "policycounterweight/snips.py",
+        "policycounterweight/doubly.py",
+        "policycounterweight/estimator.py"
+      ]
+    },
+    {
+      "id": "reports",
+      "responsibility": "产出可识别状态与分组估计",
+      "paths": [
+        "policycounterweight/report.py",
+        "policycounterweight/evaluation.py",
+        "policycounterweight/subgroup.py",
+        "policycounterweight/slicing.py"
+      ]
+    },
+    {
+      "id": "uncertainty",
+      "responsibility": "按种子重采样并计算区间",
+      "paths": [
+        "policycounterweight/resample.py",
+        "policycounterweight/quantile.py",
+        "policycounterweight/confidence.py",
+        "policycounterweight/bootstrap.py"
+      ]
+    },
+    {
+      "id": "comparison",
+      "responsibility": "在共享样本上比较两个策略",
+      "paths": [
+        "policycounterweight/contrast.py",
+        "policycounterweight/paired.py"
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "id": "ips",
+      "name": "重要性估计",
+      "entry": "evaluate",
+      "module_ids": [
+        "observations",
+        "target",
+        "risk",
+        "estimators",
+        "reports"
+      ],
+      "steps": [
+        "构建完整支持的权重并汇总收益",
+        "结果与手算相符"
+      ],
+      "success": "结果与手算相符",
+      "failure": "记录概率分布无效时拒绝",
+      "tension": "目标策略和日志策略不同会改变单条贡献",
+      "verification": "python3 -B -m examples ips"
+    },
+    {
+      "id": "snips",
+      "name": "比值归一",
+      "entry": "evaluate",
+      "module_ids": [
+        "target",
+        "risk",
+        "estimators",
+        "reports"
+      ],
+      "steps": [
+        "对同一批计算 IPS 和 SNIPS",
+        "当分母偏离样本数时两者分离"
+      ],
+      "success": "当分母偏离样本数时两者分离",
+      "failure": "无权重重叠时不产出估计",
+      "tension": "归一分母必须使用同一截断口径的权重",
+      "verification": "python3 -B -m examples snips"
+    },
+    {
+      "id": "dr",
+      "name": "奖励修正",
+      "entry": "evaluate + fit_reward",
+      "module_ids": [
+        "observations",
+        "target",
+        "predictor",
+        "estimators",
+        "reports"
+      ],
+      "steps": [
+        "拟合独立回报模型并校验残差",
+        "模型偏差由观测残差校正"
+      ],
+      "success": "模型偏差由观测残差校正",
+      "failure": "训练记录重复使用被拒绝",
+      "tension": "已知被选动作与未观察奖励预测的职责不同",
+      "verification": "python3 -B -m examples dr"
+    },
+    {
+      "id": "support",
+      "name": "可识别性",
+      "entry": "evaluate",
+      "module_ids": [
+        "observations",
+        "target",
+        "reports"
+      ],
+      "steps": [
+        "检查每条联合动作支持",
+        "缺口指向目标质量和原记录"
+      ],
+      "success": "缺口指向目标质量和原记录",
+      "failure": "日志声称零概率却观察到动作时拒绝",
+      "tension": "已选动作有合法权重不代表其他目标行动可识别",
+      "verification": "python3 -B -m examples support"
+    },
+    {
+      "id": "overlap",
+      "name": "有效样本量",
+      "entry": "evaluate",
+      "module_ids": [
+        "target",
+        "risk",
+        "estimators",
+        "reports"
+      ],
+      "steps": [
+        "在估计前核对原始有效样本量",
+        "低重叠明确停用估计"
+      ],
+      "success": "低重叠明确停用估计",
+      "failure": "非法 ESS 门槛拒绝",
+      "tension": "权重裁剪改善名义平稳度不等于原始采样支持改善",
+      "verification": "python3 -B -m examples overlap"
+    },
+    {
+      "id": "clipping",
+      "name": "权重裁剪",
+      "entry": "evaluate",
+      "module_ids": [
+        "target",
+        "risk",
+        "estimators",
+        "reports"
+      ],
+      "steps": [
+        "计算裁剪后估计与原始诊断",
+        "同时观察裁剪量及收益变化"
+      ],
+      "success": "同时观察裁剪量及收益变化",
+      "failure": "非正裁剪阈值拒绝",
+      "tension": "稳定性改善来自改变贡献而非增加观测",
+      "verification": "python3 -B -m examples clipping"
+    },
+    {
+      "id": "slice",
+      "name": "分区报告",
+      "entry": "evaluate_groups",
+      "module_ids": [
+        "observations",
+        "target",
+        "estimators",
+        "reports"
+      ],
+      "steps": [
+        "按上下文划层后独立估计",
+        "保留每个分区的估计和状态"
+      ],
+      "success": "保留每个分区的估计和状态",
+      "failure": "目标策略缺少所需分组时拒绝",
+      "tension": "总体结果不能覆盖缺少支持的分区",
+      "verification": "python3 -B -m examples slice"
+    },
+    {
+      "id": "bootstrap",
+      "name": "区间重采样",
+      "entry": "estimate_interval",
+      "module_ids": [
+        "risk",
+        "target",
+        "estimators",
+        "uncertainty"
+      ],
+      "steps": [
+        "固定种子重放并记录无分母样本",
+        "输出可重复区间和拒绝数量"
+      ],
+      "success": "输出可重复区间和拒绝数量",
+      "failure": "有效重采样不足时拒绝",
+      "tension": "跳过零分母样本需要向消费者公开",
+      "verification": "python3 -B -m examples bootstrap"
+    },
+    {
+      "id": "paired",
+      "name": "配对比较",
+      "entry": "compare",
+      "module_ids": [
+        "comparison",
+        "uncertainty",
+        "target",
+        "estimators"
+      ],
+      "steps": [
+        "对两个策略使用同一随机样本并取差",
+        "同策略区间退化为零"
+      ],
+      "success": "同策略区间退化为零",
+      "failure": "任一策略重叠不足时拒绝",
+      "tension": "比较不应把同源行当成两个独立观测",
+      "verification": "python3 -B -m examples paired"
+    },
+    {
+      "id": "reward_fit",
+      "name": "奖励预测训练边界",
+      "entry": "fit_reward + evaluate",
+      "module_ids": [
+        "observations",
+        "predictor",
+        "target",
+        "reports"
+      ],
+      "steps": [
+        "按行动与分组学习预测并测试历史边界",
+        "未见分组使用先验"
+      ],
+      "success": "未见分组使用先验",
+      "failure": "记录键重叠时拒绝 DR",
+      "tension": "先验回退不能让训练记录进入评估集",
+      "verification": "python3 -B -m examples reward_fit"
+    }
+  ],
+  "complexity": {
+    "mechanisms": [
+      "验证一致动作空间、记录键与概率",
+      "装配目标策略和支持集证据",
+      "计算权重、有效样本量及裁剪诊断",
+      "用历史分组数据拟合平滑的奖励模型",
+      "生成评估项并计算三个估计器",
+      "产出可识别状态与分组估计",
+      "按种子重采样并计算区间",
+      "在共享样本上比较两个策略"
+    ]
+  }
+}
