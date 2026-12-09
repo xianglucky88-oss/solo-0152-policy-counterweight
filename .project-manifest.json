@@ -86,6 +86,32 @@
         "policycounterweight/contrast.py",
         "policycounterweight/paired.py"
       ]
+    },
+    {
+      "id": "team_observations",
+      "responsibility": "记录团队、登记同伴与团队分流机制",
+      "paths": [
+        "policycounterweight/team_record.py",
+        "policycounterweight/team_logbook.py",
+        "policycounterweight/team_policy.py"
+      ]
+    },
+    {
+      "id": "team_mechanisms",
+      "responsibility": "汇总回报单元并构造四安排单元概率",
+      "paths": [
+        "policycounterweight/team_cells.py",
+        "policycounterweight/team_mechanism.py",
+        "policycounterweight/team_arrangements.py"
+      ]
+    },
+    {
+      "id": "team_reports",
+      "responsibility": "分解本人/同伴贡献并给出团队配对区间",
+      "paths": [
+        "policycounterweight/team_decompose.py",
+        "policycounterweight/team_evaluation.py"
+      ]
     }
   ],
   "workflows": [
@@ -279,6 +305,43 @@
       "failure": "记录键重叠时拒绝 DR",
       "tension": "先验回退不能让训练记录进入评估集",
       "verification": "python3 -B -m examples reward_fit"
+    },
+    {
+      "id": "team_decomposition",
+      "name": "团队回报分解",
+      "entry": "evaluate_teams",
+      "module_ids": [
+        "team_observations",
+        "team_mechanisms",
+        "team_reports",
+        "uncertainty"
+      ],
+      "steps": [
+        "按本人入选和同伴入选人数汇总回报单元",
+        "构造四个反事实安排并平分交互项"
+      ],
+      "success": "本人与同伴记账之和等于总差且区间可复现",
+      "failure": "缺少必要单元的结果停用并列出缺口",
+      "tension": "同一团队成员在各安排中必须作为整体配对",
+      "verification": "python3 -B -m examples team_decomposition"
+    },
+    {
+      "id": "team_support_gap",
+      "name": "团队支持缺口",
+      "entry": "evaluate_teams",
+      "module_ids": [
+        "team_observations",
+        "team_mechanisms",
+        "team_reports"
+      ],
+      "steps": [
+        "区分结构性不可达单元和缺少证据单元",
+        "保留仍可估的基线或总差"
+      ],
+      "success": "受影响结果停用且可估结果继续给出",
+      "failure": "固定人数与观测入选数不一致时拒绝",
+      "tension": "结构性缺口不能通过重采样修复",
+      "verification": "python3 -B -m examples team_support_gap"
     }
   ],
   "complexity": {
@@ -290,7 +353,10 @@
       "生成评估项并计算三个估计器",
       "产出可识别状态与分组估计",
       "按种子重采样并计算区间",
-      "在共享样本上比较两个策略"
+      "在共享样本上比较两个策略",
+      "记录团队、登记同伴与团队分流机制",
+      "汇总回报单元并构造四安排单元概率",
+      "分解本人/同伴贡献并给出团队配对区间"
     ]
   }
 }

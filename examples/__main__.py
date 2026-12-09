@@ -13,6 +13,8 @@ WORKFLOWS = {
     "bootstrap": scenarios.bootstrap,
     "paired": scenarios.paired,
     "reward_fit": scenarios.reward_fit,
+    "team_decomposition": scenarios.team_decomposition,
+    "team_support_gap": scenarios.team_support_gap,
 }
 
 

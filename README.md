@@ -42,5 +42,34 @@ docker run --rm --network none policycounterweight
 | 区间重采样 | `python3 -B -m examples bootstrap` | 输出可重复区间和拒绝数量 |
 | 配对比较 | `python3 -B -m examples paired` | 同策略区间退化为零 |
 | 奖励预测训练边界 | `python3 -B -m examples reward_fit` | 未见分组使用先验 |
+| 团队回报分解 | `python3 -B -m examples team_decomposition` | 本人与同伴贡献分账，交互项平分 |
+| 团队支持缺口 | `python3 -B -m examples team_support_gap` | 缺失必要单元时停用受影响结果，保留可估部分 |
 
 [项目规格](PROJECT_SPEC.md)
+
+## 团队分流评估
+
+团队日志记录成员、登记同伴、实际入选结果和 `[0,1]` 回报。历史分流可以是成员独立抽取，也可以是队内等概率抽取固定人数；待比较的 `TeamPolicy` 始终为每名成员登记独立入选机会。
+
+```python
+from policycounterweight import (
+    FIXED_COUNT, INDEPENDENT, Team, TeamAssignment, TeamLogbook,
+    TeamMember, TeamPolicy, evaluate_teams,
+)
+
+book = TeamLogbook((
+    Team('t1',
+         (TeamMember('a', selected=True, reward=0.6, marginal=0.5),
+          TeamMember('b', selected=False, reward=0.3, marginal=0.5)),
+         {'a': ('b',), 'b': ('a',)},
+         TeamAssignment(INDEPENDENT)),
+    Team('t2',
+         (TeamMember('c', selected=True, reward=0.7, marginal=1 / 2),
+          TeamMember('d', selected=False, reward=0.4, marginal=1 / 2)),
+         {'c': ('d',), 'd': ('c',)},
+         TeamAssignment(FIXED_COUNT, count=1)),
+))
+report = evaluate_teams(book, TeamPolicy(fallback=0.7), seed=3, repetitions=100)
+```
+
+报告包含原方案和新方案的成员平均回报、只改本人机会与只改同伴机会的安排回报、总差及可复现的团队配对区间。本人单独改变的部分归本人，同伴单独改变的部分归同伴，只有共同改变才产生的交互项由双方平分。历史缺少某单元时，受影响结果标记为不可估并列出缺口，仍可估的总差和区间继续给出。

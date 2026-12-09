@@ -1,6 +1,22 @@
 from math import isclose
 
-from policycounterweight import Logbook, Policy, Record, Risk, compare, evaluate, fit_reward
+from policycounterweight import (
+    FIXED_COUNT,
+    INDEPENDENT,
+    Logbook,
+    Policy,
+    Record,
+    Risk,
+    Team,
+    TeamAssignment,
+    TeamLogbook,
+    TeamMember,
+    TeamPolicy,
+    compare,
+    evaluate,
+    evaluate_teams,
+    fit_reward,
+)
 from policycounterweight.bootstrap import estimate_interval
 from policycounterweight.slicing import evaluate_groups
 
@@ -97,3 +113,76 @@ def reward_fit():
     except ValueError:
         return {'default': trained.predict('unknown'), 'training_overlap': 'rejected'}
     raise AssertionError('training example accepted as evaluation example')
+
+
+def _team(team_key, rows, assignment):
+    members = tuple(
+        TeamMember(key, selected=bool(selected), reward=reward, marginal=marginal)
+        for key, selected, reward, marginal in rows
+    )
+    keys = tuple(member.key for member in members)
+    companions = {key: tuple(peer for peer in keys if peer != key) for key in keys}
+    return Team(team_key, members, companions, assignment)
+
+
+def team_decomposition():
+    # Independent two-member teams cover all four (own selection, selected
+    # companion) cells; a fixed-count team adds a joint-draw realization.
+    independent_assignment = TeamAssignment(INDEPENDENT)
+    fixed_assignment = TeamAssignment(FIXED_COUNT, count=1)
+    book = TeamLogbook((
+        _team('u00', (('u1', 0, 0.31, 0.5), ('u2', 0, 0.29, 0.5)), independent_assignment),
+        _team('u01', (('u3', 0, 0.20, 0.5), ('u4', 1, 0.42, 0.5)), independent_assignment),
+        _team('u10', (('u5', 1, 0.40, 0.5), ('u6', 0, 0.18, 0.5)), independent_assignment),
+        _team('u11', (('u7', 1, 0.10, 0.5), ('u8', 1, 0.12, 0.5)), independent_assignment),
+        _team('k1', (('k1a', 1, 0.60, 0.5), ('k1b', 0, 0.30, 0.5)), fixed_assignment),
+    ))
+    report = evaluate_teams(book, TeamPolicy(fallback=0.7), seed=3, repetitions=80)
+    assert report.identifiable and report.decomposition_complete
+    assert isclose(
+        report.own_contribution.value + report.peer_contribution.value,
+        report.total_difference.value,
+    )
+    interval = report.total_difference.interval
+    assert interval.lower <= report.total_difference.value <= interval.upper
+    # Fixed-seed, team-level paired resampling is reproducible.
+    again = evaluate_teams(book, TeamPolicy(fallback=0.7), seed=3, repetitions=80)
+    assert again.total_difference.interval == interval
+
+    def estimand(result):
+        return {
+            'value': result.value,
+            'interval': None if result.interval is None else result.interval.__dict__,
+            'blocked_cells': [gap.cell for gap in result.blocked_by],
+        }
+
+    return {
+        'member_average': {'baseline': report.baseline, 'candidate': report.candidate},
+        'arrangements': {name: estimand(result)
+                         for name, result in report.arrangements.items()},
+        'total_difference': estimand(report.total_difference),
+        'own_credited': estimand(report.own_contribution),
+        'peer_credited': estimand(report.peer_contribution),
+        'interaction': estimand(report.interaction),
+        'gaps': [{'cell': gap.cell, 'kind': gap.kind} for gap in report.gaps],
+    }
+
+
+def team_support_gap():
+    # A single fixed-count team can never realize all four cells, so the
+    # independent candidate policy is not fully identifiable from this history.
+    book = TeamLogbook((
+        _team('fixed',
+              (('f1', 1, 0.70, 1 / 3), ('f2', 0, 0.50, 1 / 3),
+               ('f3', 0, 0.60, 1 / 3)),
+              TeamAssignment(FIXED_COUNT, count=1)),
+    ))
+    report = evaluate_teams(book, TeamPolicy(fallback=0.4), seed=11, repetitions=40)
+    assert report.total_difference.value is None
+    assert report.arrangements['baseline'].value is not None
+    return {
+        'status': 'blocked',
+        'estimable_baseline': report.arrangements['baseline'].value,
+        'blocked_cells': [gap.cell for gap in report.total_difference.blocked_by],
+        'gap_kinds': {str(gap.cell): gap.kind for gap in report.gaps},
+    }

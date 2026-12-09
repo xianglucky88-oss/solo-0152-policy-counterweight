@@ -47,6 +47,14 @@
     {
       "workflow_id": "reward_fit",
       "command": "python3 -B -m examples reward_fit"
+    },
+    {
+      "workflow_id": "team_decomposition",
+      "command": "python3 -B -m examples team_decomposition"
+    },
+    {
+      "workflow_id": "team_support_gap",
+      "command": "python3 -B -m examples team_support_gap"
     }
   ]
 }
